@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Table, Button, Form, Container, Spinner, Row, Col } from 'react-bootstrap';
 import Select from 'react-select';
+import { useEffect, useState } from 'react';
+import { Table, Button, Form, Container, Spinner, Row, Col, Badge, Pagination } from 'react-bootstrap';
 import { useAppDispatch, useAppSelector } from '../redux/hook';
 import { fetchProducts, deleteProduct } from '../redux/product/thunk';
 import { fetchCategories } from '../redux/category/thunk';
@@ -12,20 +12,43 @@ interface CategoryOption {
 
 const ProductList = () => {
   const dispatch = useAppDispatch();
-  const { items: products, loading: productLoading } = useAppSelector((state) => state.product);
+  const { items: products, loading: productLoading, total } = useAppSelector((state) => state.product);
   const { items: categories, loading: categoryLoading } = useAppSelector((state) => state.category);
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<CategoryOption[]>([]);
 
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(5);
+  const totalPages = Math.ceil(total / limit);
+
   useEffect(() => {
-    dispatch(fetchProducts());
+    const handler = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300); // 300ms delay
+    return () => clearTimeout(handler);
+  }, [search]);
+
+
+  useEffect(() => {
+    dispatch(fetchProducts({ page, limit, search, categories: [] }));
     dispatch(fetchCategories());
   }, [dispatch]);
 
+  useEffect(() => {
+    const categoryIds = selectedCategories.map((c) => c.value);
+    dispatch(fetchProducts({ page, limit, search: debouncedSearch, categories: categoryIds }));
+  }, [dispatch, page, limit, debouncedSearch, selectedCategories]);
+
   const handleDelete = (id: number) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
-      dispatch(deleteProduct(id));
+      // dispatch(deleteProduct(id));
+        dispatch(deleteProduct(id)).then(() => {
+        // refetch products after deletion
+        const categoryIds = selectedCategories.map((c) => c.value);
+        dispatch(fetchProducts({ page, limit, search, categories: categoryIds }));
+      });
     }
   };
 
@@ -35,14 +58,11 @@ const ProductList = () => {
     label: c.name || '',
   }));
 
-  // Filter products based on search and category
-  const filteredProducts = products.filter((p) => {
-    const matchesName = p.name.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory =
-      selectedCategories.length === 0 ||
-      p.categories.some((cat: any) => selectedCategories.some((sel) => sel.value === cat.id));
-    return matchesName && matchesCategory;
-  });
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 1 && newPage <= total) {
+      setPage(newPage);
+    }
+  };
 
   if (productLoading || categoryLoading) {
     return (
@@ -90,20 +110,26 @@ const ProductList = () => {
           </tr>
         </thead>
         <tbody>
-          {filteredProducts.length === 0 ? (
+          {products.length === 0 ? (
             <tr>
               <td colSpan={6} className="text-center">
                 No products found.
               </td>
             </tr>
           ) : (
-            filteredProducts.map((p, idx) => (
+            products.map((p, idx) => (
               <tr key={p.id}>
                 <td>{idx + 1}</td>
                 <td>{p.name}</td>
                 <td>{p.description}</td>
                 <td>{p.quantity}</td>
-                <td>{p.categories.map((c: any) => c.name).join(', ')}</td>
+                <td>
+                  {p.categories.map((c: any) => (
+                    <Badge key={c.id} bg="secondary" className="me-1">
+                      {c.name}
+                    </Badge>
+                  ))}
+                </td>
                 <td>
                   <Button variant="danger" size="sm" onClick={() => handleDelete(Number(p.id))}>
                     Delete
@@ -114,6 +140,15 @@ const ProductList = () => {
           )}
         </tbody>
       </Table>
+      <Pagination className="justify-content-center">
+        <Pagination.Prev onClick={() => handlePageChange(page - 1)} disabled={page === 1} />
+        {[...Array(totalPages)].map((_, i) => (
+          <Pagination.Item key={i} active={page === i + 1} onClick={() => handlePageChange(i + 1)}>
+            {i + 1}
+          </Pagination.Item>
+        ))}
+        <Pagination.Next onClick={() => handlePageChange(page + 1)} disabled={page === totalPages} />
+      </Pagination>
     </Container>
   );
 };

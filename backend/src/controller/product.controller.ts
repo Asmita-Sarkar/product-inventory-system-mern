@@ -87,7 +87,7 @@ class ProductController {
 
 			if (search) {
 				where.name = {
-					[Op.iLike]: `%${search}%`,
+					[Op.like]: `%${search}%`,
 				};
 			}
 
@@ -127,6 +127,7 @@ class ProductController {
 				message: message.PRODUCT_LIST_SUCCESS,
 			});
 		} catch (error: any) {
+			console.log('ERRRR', error)
 			return Response.send(res, {
 				status: statusCodes.BAD_REQUEST,
 				success: false,
