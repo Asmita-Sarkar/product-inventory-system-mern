@@ -36,16 +36,20 @@ class ProductController {
 			});
 
 			if (Array.isArray(categories) && categories.length > 0) {
+				 const categoryIds = categories.map(Number);
 				// optional: verify that categories exist
 				const validCategories = await Category.findAll({
-					where: { id: Number(categories) },
+					// where: { id: Number(categories) },
+					where: { id: { [Op.in]: categoryIds } },
 					attributes: ['id'],
 				});
 
-				const productCategoryLinks = validCategories.map((cat) => ({
+				const productCategoryLinks = await validCategories.map((cat) => ({
 					productId: newProduct.dataValues.id,
 					categoryId: cat.dataValues.id,
 				}));
+
+				console.log({ productCategoryLinks });
 
 				await ProductCategory.bulkCreate(productCategoryLinks);
 			}

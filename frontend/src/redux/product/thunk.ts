@@ -9,7 +9,7 @@ export const fetchProducts = createAsyncThunk(
   async (_, { getState }) => {
     const state = getState() as RootState;
     const { page, limit, search, categories } = state.product;
-
+    
     const params: any = { page, limit, search };
     if (categories.length) params.categories = categories.join(',');
 

@@ -35,7 +35,7 @@ const productSlice = createSlice({
       .addCase(fetchProducts.fulfilled, (state, action) => {
         state.loading = false;
         state.items = action.payload.data.results;
-        state.total = action.payload.total;
+        state.total = action.payload.data.totalCount;
       })
       .addCase(fetchProducts.rejected, state => {
         state.loading = false;
